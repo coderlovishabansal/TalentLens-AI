@@ -9,10 +9,11 @@ Run with: uvicorn server:app --reload --port 8000
 """
 
 import numpy as np
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
+from pipeline.resume_matcher import embed, match_resume, read_pdf
 from pipeline.loader import load_candidates, load_sample
 from pipeline.jd_parser import get_jd, get_jd_text_for_embedding
 from pipeline.encoder import load_model, encode_candidates, encode_jd, cosine_similarities
@@ -174,3 +175,40 @@ def api_rank(req: RankRequest):
         "top_score": results[0]["display_score"] if results else 0,
         "results": results,
     }
+
+
+@app.post("/api/match")
+def api_match(
+    jd: str = Form(...),
+    skills: str = Form(""),
+    min_years: float = Form(0),
+    location: str = Form(""),
+    good_skills: str = Form(""),
+    files: list[UploadFile] = File(...),
+):
+    if not jd.strip():
+        raise HTTPException(400, "Paste a job description first.")
+    if len(files) > 200:
+        raise HTTPException(400, "Upload at most 200 resumes at a time.")
+
+    model = get_model()
+    jd_vec = embed(jd, model)
+    wanted = list(dict.fromkeys(s.strip() for s in skills.split(",") if s.strip()))
+
+    extras = list(dict.fromkeys(s.strip() for s in good_skills.split(",") if s.strip()))
+
+    results, skipped = [], []
+    for f in files:
+        data = f.file.read(5_000_001)
+        try:
+            text = read_pdf(data) if len(data) <= 5_000_000 else ""
+        except Exception:
+            text = ""
+        if len(text) < 50:  # scanned, broken or too large
+            skipped.append(f.filename)
+            continue
+        found = match_resume(text, jd_vec, model, wanted, min_years, location.strip(), extras)
+        results.append({"file": f.filename, **found})
+
+    results.sort(key=lambda r: r["score"], reverse=True)
+    return {"results": results, "skipped": skipped}

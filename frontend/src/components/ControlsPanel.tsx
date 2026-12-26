@@ -21,7 +21,7 @@ export function ControlsPanel({ form, onChange, onRun, loading }: ControlsPanelP
         type="text"
         value={form.data_path}
         onChange={(e) => onChange({ data_path: e.target.value })}
-        className="w-full mb-3 rounded-md border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-violet-400"
+        className="w-full mb-3 rounded-md border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-400"
       />
 
       <label className="flex items-center gap-2 mb-4 text-sm text-slate-700">
@@ -29,7 +29,7 @@ export function ControlsPanel({ form, onChange, onRun, loading }: ControlsPanelP
           type="checkbox"
           checked={form.is_sample}
           onChange={(e) => onChange({ is_sample: e.target.checked })}
-          className="h-4 w-4 rounded border-slate-300 text-violet-600 focus:ring-violet-400"
+          className="h-4 w-4 rounded border-slate-300 text-teal-600 focus:ring-teal-400"
         />
         Sample JSON file (not .jsonl.gz)
       </label>
@@ -45,7 +45,7 @@ export function ControlsPanel({ form, onChange, onRun, loading }: ControlsPanelP
         step={5}
         value={form.top_n}
         onChange={(e) => onChange({ top_n: Number(e.target.value) })}
-        className="w-full mb-4 accent-violet-600"
+        className="w-full mb-4 accent-teal-600"
       />
 
       <label className="flex items-center gap-2 mb-3 text-sm text-slate-700">
@@ -53,7 +53,7 @@ export function ControlsPanel({ form, onChange, onRun, loading }: ControlsPanelP
           type="checkbox"
           checked={form.use_llm}
           onChange={(e) => onChange({ use_llm: e.target.checked })}
-          className="h-4 w-4 rounded border-slate-300 text-violet-600 focus:ring-violet-400"
+          className="h-4 w-4 rounded border-slate-300 text-teal-600 focus:ring-teal-400"
         />
         Enable Claude LLM re-ranking
       </label>
@@ -73,15 +73,15 @@ export function ControlsPanel({ form, onChange, onRun, loading }: ControlsPanelP
         value={form.llm_n}
         disabled={!form.use_llm}
         onChange={(e) => onChange({ llm_n: Number(e.target.value) })}
-        className="w-full mb-5 accent-violet-600 disabled:opacity-40"
+        className="w-full mb-5 accent-teal-600 disabled:opacity-40"
       />
 
       <button
         onClick={onRun}
         disabled={loading}
-        className="w-full rounded-md bg-violet-600 hover:bg-violet-700 disabled:bg-violet-300 text-white text-sm font-semibold py-2.5 transition-colors"
+        className="w-full rounded-md bg-teal-800 hover:bg-teal-900 disabled:bg-teal-300 text-white text-sm font-semibold py-2.5 transition-colors"
       >
-        {loading ? "Ranking…" : "🚀 Run Ranking"}
+        {loading ? "Ranking…" : "Run Ranking"}
       </button>
     </aside>
   );

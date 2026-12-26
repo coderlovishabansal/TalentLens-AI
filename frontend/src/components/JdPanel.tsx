@@ -17,7 +17,7 @@ export function JdPanel({ jd }: JdPanelProps) {
         className="w-full flex items-center justify-between px-5 py-3 text-left"
       >
         <span className="text-sm font-semibold text-slate-900">
-          📄 Job Description
+          Job Description
         </span>
         <span className="text-slate-400 text-sm">{open ? "▲" : "▼"}</span>
       </button>
@@ -35,7 +35,7 @@ export function JdPanel({ jd }: JdPanelProps) {
                 {jd.must_have_skills.map((s) => (
                   <span
                     key={s}
-                    className="text-xs bg-violet-50 text-violet-700 border border-violet-200 rounded-full px-2 py-0.5"
+                    className="text-xs bg-teal-50 text-teal-700 border border-teal-200 rounded-full px-2 py-0.5"
                   >
                     {s}
                   </span>

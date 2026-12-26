@@ -3,6 +3,8 @@ Converts candidate profiles and the JD into dense vector embeddings
 using a local sentence-transformer model (no API calls, no GPU needed).
 """
 
+import hashlib
+
 import numpy as np
 from pathlib import Path
 from tqdm import tqdm
@@ -20,7 +22,7 @@ def load_model() -> SentenceTransformer:
 def build_candidate_text(candidate: dict) -> str:
     """
     Converts a candidate record into a single string for embedding.
-    Weights important fields by repeating them.
+    Most important fields come first.
     """
     p = candidate["profile"]
     skills = candidate.get("skills", [])
@@ -28,15 +30,7 @@ def build_candidate_text(candidate: dict) -> str:
     edu = candidate.get("education", [])
     certs = candidate.get("certifications", [])
 
-    # Skills string — repeat expert/advanced skills for emphasis
-    skill_parts = []
-    for s in skills:
-        name = s["name"]
-        if s["proficiency"] in ("expert", "advanced"):
-            skill_parts.extend([name, name])  # repeat for weight
-        else:
-            skill_parts.append(name)
-    skills_text = " ".join(skill_parts)
+    skills_text = ", ".join(s["name"] for s in skills)
 
     # Career descriptions — most important signal
     career_parts = []
@@ -56,14 +50,32 @@ def build_candidate_text(candidate: dict) -> str:
     cert_text = " ".join(c["name"] for c in certs)
 
     return (
-        f"{p['headline']} {p['summary']} "
+        f"{p['headline']} "
         f"Current role: {p['current_title']} at {p['current_company']} "
         f"Industry: {p['current_industry']} "
-        f"Skills: {skills_text} "
         f"Career: {career_text} "
+        f"Skills: {skills_text} "
+        f"{p['summary']} "
         f"Education: {edu_text} "
         f"Certifications: {cert_text}"
     )
+
+
+CHUNK_WORDS = 150  # small enough to stay near the model's 256-token limit
+
+
+def split_into_chunks(text: str, size: int = CHUNK_WORDS) -> list[str]:
+    words = text.split()
+    return [" ".join(words[i:i + size]) for i in range(0, len(words), size)] or [""]
+
+
+def cache_key(texts: list[str]) -> str:
+    """Changes whenever the model, chunk size or any text changes."""
+    h = hashlib.sha256(f"{MODEL_NAME}|{CHUNK_WORDS}".encode())
+    for t in texts:
+        h.update(t.encode("utf-8"))
+        h.update(b"\0")
+    return h.hexdigest()[:16]
 
 
 def encode_candidates(
@@ -73,33 +85,35 @@ def encode_candidates(
     cache: bool = True,
 ) -> np.ndarray:
 
-    # ---------------------------------------------------------
-    # Use a different cache file for each dataset size
-    # Example:
-    # candidate_embeddings_50.npy
-    # candidate_embeddings_100000.npy
-    # ---------------------------------------------------------
-    cache_path = CACHE_DIR / f"candidate_embeddings_{len(candidates)}.npy"
-
-    if cache and cache_path.exists():
-        cached = np.load(cache_path)
-        print(f"Loading cached embeddings from {cache_path}")
-        return cached
-
     print("Building candidate texts...")
     texts = [
         build_candidate_text(c)
         for c in tqdm(candidates, desc="Building texts")
     ]
 
-    print(f"Encoding {len(texts):,} candidates (batch_size={batch_size})...")
+    cache_path = CACHE_DIR / f"candidates_{cache_key(texts)}.npy"
+    if cache and cache_path.exists():
+        print(f"Loading cached embeddings from {cache_path}")
+        return np.load(cache_path)
 
-    embeddings = model.encode(
-        texts,
+    # Embed long profiles in pieces, then average, so nothing is cut off
+    chunks, counts = [], []
+    for t in texts:
+        parts = split_into_chunks(t)
+        chunks.extend(parts)
+        counts.append(len(parts))
+
+    print(f"Encoding {len(texts):,} candidates ({len(chunks):,} chunks)...")
+    chunk_vecs = model.encode(
+        chunks,
         batch_size=batch_size,
         show_progress_bar=True,
         normalize_embeddings=True,
     )
+
+    starts = np.cumsum([0] + counts[:-1])
+    embeddings = np.add.reduceat(chunk_vecs, starts, axis=0)
+    embeddings /= np.linalg.norm(embeddings, axis=1, keepdims=True)
 
     if cache:
         CACHE_DIR.mkdir(exist_ok=True)
@@ -115,7 +129,7 @@ def encode_jd(
     cache: bool = True,
 ) -> np.ndarray:
 
-    cache_path = CACHE_DIR / "jd_embedding.npy"
+    cache_path = CACHE_DIR / f"jd_{cache_key([jd_text])}.npy"
 
     if cache and cache_path.exists():
         print("Loading cached JD embedding")

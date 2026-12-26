@@ -35,7 +35,9 @@ def score_behavioral(candidate: dict) -> dict:
     open_to_work = 1.0 if s.get("open_to_work_flag", False) else 0.3
 
     last_active = parse_date(s.get("last_active_date"))
-    inactive_days = days_since(last_active, today) or 365
+    inactive_days = days_since(last_active, today)
+    if inactive_days is None:  # 0 means active today, so don't use "or"
+        inactive_days = 365
     if inactive_days <= 7:
         activity_score = 1.0
     elif inactive_days <= 30:

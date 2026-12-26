@@ -29,11 +29,12 @@ def honeypot_penalty(candidate: dict) -> float:
 
     # --- Check 1: Experience vs graduation year ---
     if edu:
-        latest_grad = max(
-            (_parse_year(e.get("end_year")) or 0) for e in edu
+        # Use the FIRST degree: people often do a Master's/PhD after working
+        first_grad = min(
+            (y for e in edu if (y := _parse_year(e.get("end_year")))), default=0
         )
-        if latest_grad > 0:
-            max_possible_yoe = current_year - latest_grad
+        if first_grad > 0:
+            max_possible_yoe = current_year - first_grad
             claimed_yoe = profile.get("years_of_experience", 0)
             if claimed_yoe > max_possible_yoe + 2:
                 flags.append(("impossible_experience", 0.05))
@@ -129,9 +130,11 @@ def honeypot_flags(candidate: dict) -> list[str]:
     current_year = date.today().year
 
     if edu:
-        latest_grad = max((_parse_year(e.get("end_year")) or 0) for e in edu)
-        if latest_grad > 0:
-            max_possible_yoe = current_year - latest_grad
+        first_grad = min(
+            (y for e in edu if (y := _parse_year(e.get("end_year")))), default=0
+        )
+        if first_grad > 0:
+            max_possible_yoe = current_year - first_grad
             if profile.get("years_of_experience", 0) > max_possible_yoe + 2:
                 flags.append("Impossible years of experience vs graduation year")
 
